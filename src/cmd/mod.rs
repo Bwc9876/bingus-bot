@@ -3,6 +3,7 @@ mod forget;
 mod forget_edge;
 mod load_chain;
 mod markov;
+mod study;
 mod weights;
 
 use std::sync::Arc;
@@ -15,6 +16,7 @@ use twilight_model::http::interaction::{
     InteractionResponse, InteractionResponseData, InteractionResponseType,
 };
 
+use crate::cmd::study::StudyCommand;
 use crate::{BotContext, prelude::*};
 
 use dump_chain::DumpChainCommand;
@@ -74,6 +76,7 @@ pub async fn register_all_commands(ctx: Arc<BotContext>) -> Result {
         MarkovCommand::create_command().into(),
         ForgetCommand::create_command().into(),
         ForgetEdgeCommand::create_command().into(),
+        StudyCommand::create_command().into(),
     ];
 
     let client = ctx.http.interaction(ctx.app_id);
@@ -98,6 +101,7 @@ pub async fn handle_app_command(
         "markov" => MarkovCommand::handle(inter, data, ctx).await,
         "forget" => ForgetCommand::handle(inter, data, ctx).await,
         "forget-edge" => ForgetEdgeCommand::handle(inter, data, ctx).await,
+        "study" => StudyCommand::handle(inter, data, ctx).await,
         other => {
             warn!("Unknown command send: {other}");
             Ok(())
