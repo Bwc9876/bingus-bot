@@ -27,11 +27,13 @@ use std::{
 use brotli::enc::{BrotliEncoderParams, backward_references::BrotliEncoderMode};
 use log::{debug, error, info, warn};
 use prelude::*;
+#[cfg(unix)]
+use tokio::signal::unix::{SignalKind, signal};
 use tokio::{
-    signal::unix::{SignalKind, signal},
     sync::RwLock,
     time::{self, Duration},
 };
+
 use twilight_gateway::{
     CloseFrame, Event, EventTypeFlags, Intents, MessageSender, Shard, ShardId, StreamExt,
 };
@@ -224,7 +226,16 @@ async fn main() -> Result {
     let mut interval = time::interval(Duration::from_secs(60));
     interval.tick().await;
 
-    let mut sigterm = signal(SignalKind::terminate()).context("Failed to listen to SIGTERM")?;
+    #[cfg(unix)]
+    let mut sigterm_signal =
+        signal(SignalKind::terminate()).context("Failed to listen to SIGTERM")?;
+    #[cfg(unix)]
+    let sigterm = sigterm_signal.recv();
+    #[cfg(unix)]
+    tokio::pin!(sigterm);
+
+    #[cfg(not(unix))]
+    let mut sigterm = std::future::pending();
 
     info!("Connecting to gateway...");
 
@@ -237,7 +248,7 @@ async fn main() -> Result {
                 info!("SIGINT: Closing connection and saving");
                 shard.close(CloseFrame::NORMAL);
             }
-            _ = sigterm.recv() => {
+            _ = &mut sigterm => {
                 info!("SIGTERM: Closing connection and saving");
                 shard.close(CloseFrame::NORMAL);
             }
